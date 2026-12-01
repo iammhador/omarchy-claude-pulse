@@ -66,6 +66,26 @@ BarWidget {
   readonly property string helper: Qt.resolvedUrl("bin/claude-pulse-helper").toString().replace("file://", "")
 
   property var sessions: []
+  // One row per session, kept in place between polls. Handing the Repeater a
+  // new array every poll rebuilt every row, which made the hovered row and the
+  // sparklines blink; the delegates look their data up by pid instead.
+  ListModel { id: sessionRows }
+  function sessionByPid(pid) {
+    for (var i = 0; i < sessions.length; i++) if (sessions[i].pid === pid) return sessions[i]
+    return null
+  }
+  function syncSessionRows(list) {
+    var want = {}
+    for (var i = 0; i < list.length; i++) want[list[i].pid] = true
+    for (var r = sessionRows.count - 1; r >= 0; r--) if (!want[sessionRows.get(r).pid]) sessionRows.remove(r)
+    for (var n = 0; n < list.length; n++) {
+      if (n < sessionRows.count && sessionRows.get(n).pid === list[n].pid) continue
+      var at = -1
+      for (var j = n + 1; j < sessionRows.count; j++) if (sessionRows.get(j).pid === list[n].pid) { at = j; break }
+      if (at >= 0) sessionRows.move(at, n, 1)
+      else sessionRows.insert(n, { pid: list[n].pid })
+    }
+  }
   property var usage: ({ windows: [], breakdown: [], extra: null, plan: "", updatedAt: 0, stale: false, error: "" })
   property var stats: null
   property var status: ({ indicator: "none", description: "", incidents: [], degraded: [] })
@@ -237,6 +257,7 @@ BarWidget {
     if (!d || !d.ok) return
     var list = Model.sortSessions(d.sessions || [])
     sessions = list
+    syncSessionRows(list)
     var focusedPid = 0
     var act = Hyprland.activeToplevel
     if (act && act.lastIpcObject) focusedPid = Number(act.lastIpcObject.pid) || 0
@@ -1174,11 +1195,11 @@ BarWidget {
               width: liveScroll.width
               spacing: Style.space(2)
               Repeater {
-                model: root.sessions
+                model: sessionRows
                 SessionRow {
-                  required property var modelData
+                  required property int pid
                   required property int index
-                  s: modelData
+                  s: root.sessionByPid(pid) || ({})
                   rowIndex: index
                   width: parent.width
                 }
@@ -1925,7 +1946,9 @@ BarWidget {
     id: spk
     property var buckets: []
     property color tint: root.accent
-    onBucketsChanged: requestPaint()
+    // Every poll hands in a fresh array; repaint only when the points changed.
+    property string sig: ""
+    onBucketsChanged: { var n = JSON.stringify(buckets); if (n !== sig) { sig = n; requestPaint() } }
     onTintChanged: requestPaint()
     onPaint: {
       var ctx = getContext("2d")
