@@ -249,10 +249,12 @@ function contextLimit(model) {
 
 // ---------------------------------------------------------------- sessions
 
-// Waiting sessions first (longest wait on top), then busy ones (newest first).
-function sortSessions(list) {
+// order "waiting" (default): waiting sessions first (longest wait on top), then
+// busy ones (newest first). order "active": busy ones first, then waiting ones.
+function sortSessions(list, order) {
+  var activeFirst = order === "active"
   return (list || []).slice().sort(function(a, b) {
-    if (a.status !== b.status) return a.status === "waiting" ? -1 : 1
+    if (a.status !== b.status) return (a.status === "waiting") !== activeFirst ? -1 : 1
     return a.status === "waiting" ? a.since - b.since : b.since - a.since
   })
 }

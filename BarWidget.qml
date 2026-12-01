@@ -51,6 +51,9 @@ BarWidget {
   // "claude" (default): Claude's own warm palette. "theme": follow the Omarchy theme.
   readonly property bool claudeScheme: String(setting("colorScheme", "claude")).toLowerCase() !== "theme"
   readonly property bool soundsOn: flag("sounds", true)
+  // Live tab order: "waiting" (waiting for you first) or "active" (working first).
+  readonly property string liveOrder: String(setting("liveOrder", "waiting")).toLowerCase() === "active" ? "active" : "waiting"
+  onLiveOrderChanged: sessions = Model.sortSessions(sessions, liveOrder)
   readonly property string soundFinished: String(setting("soundFinished", "claude"))
   readonly property string soundNeedsYou: String(setting("soundNeedsYou", "claude"))
   readonly property string soundWarning: String(setting("soundWarning", "claude"))
@@ -235,7 +238,7 @@ BarWidget {
     var d
     try { d = JSON.parse(text) } catch (e) { return }
     if (!d || !d.ok) return
-    var list = Model.sortSessions(d.sessions || [])
+    var list = Model.sortSessions(d.sessions || [], liveOrder)
     sessions = list
     var focusedPid = 0
     var act = Hyprland.activeToplevel
@@ -1507,6 +1510,19 @@ BarWidget {
                     label: "MCP " + modelData.name + " needs sign-in"
                     detail: "open claude and run /mcp" + (modelData.source && modelData.source !== "user" ? " · from " + modelData.source : "")
                   }
+                }
+              }
+
+              // ---- Live tab order
+              Column {
+                width: parent.width
+                spacing: Style.space(8)
+                SectionLabel { text: "Live order" }
+                Flow {
+                  width: parent.width
+                  spacing: Style.space(6)
+                  Tag { label: "Waiting for you first"; tint: root.liveOrder === "waiting" ? root.accent : root.dim; clickable: true; onClicked: root.setSetting("liveOrder", "waiting") }
+                  Tag { label: "Working first"; tint: root.liveOrder === "active" ? root.accent : root.dim; clickable: true; onClicked: root.setSetting("liveOrder", "active") }
                 }
               }
 

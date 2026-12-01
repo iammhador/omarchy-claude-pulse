@@ -49,7 +49,8 @@
       "alertContext": true,
       "contextWarnPct": 80,
       "alertJobs": true,
-      "editor": "auto"
+      "editor": "auto",
+      "liveOrder": "waiting"
     },
     "schema": [
       {
@@ -195,6 +196,12 @@
         "type": "string",
         "label": "Editor for 'open in editor': auto (Omarchy default), code, zed or nvim",
         "defaultValue": "auto"
+      },
+      {
+        "key": "liveOrder",
+        "type": "string",
+        "label": "Live tab order: waiting (sessions waiting for you first) or active (working sessions first)",
+        "defaultValue": "waiting"
       }
     ]
   }

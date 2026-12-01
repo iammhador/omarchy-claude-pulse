@@ -290,6 +290,7 @@ Change them in the shell settings, with `omarchy bar set io.github.iammhador.cla
 | `soundNeedsYou` | `claude` | Same choices |
 | `soundWarning` | `claude` | Same choices |
 | `soundVolume` | `70` | 0–100 |
+| `liveOrder` | `waiting` | Live tab order: `waiting` (sessions waiting for you first) or `active` (working sessions first). Also in the Setup tab |
 | `editor` | `auto` | For "open in editor": `auto` (Omarchy's default editor), `code`, `zed` or `nvim` |
 
 ## How it works
