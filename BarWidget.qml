@@ -1681,7 +1681,7 @@ BarWidget {
         Text {
           Layout.fillWidth: true
           textFormat: Text.PlainText
-          text: "1–5 tabs  ·  ↑↓ Enter  ·  n new  ·  r refresh  ·  Esc close"
+          text: "1–5 tabs  ·  ↑↓ Enter  ·  n new  ·  r refresh" + (root.windowOpen ? "" : "  ·  Esc close")
           color: root.faint
           font.family: root.fontFamily; font.pixelSize: Math.round(Style.font.caption * 0.92)
           horizontalAlignment: Text.AlignHCenter
