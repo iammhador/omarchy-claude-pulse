@@ -124,18 +124,34 @@ BarWidget {
   property string query: ""
   readonly property var historyRows: stats ? Model.filterRecent(stats.recent, query, liveIds).slice(0, 80) : []
 
-  readonly property bool opened: popupOpen
-  function open() { popupOpen = true }
+  // The same panel can live in a normal, separate window instead of the bar
+  // popup: the content is reparented between the two (see detachedWindow).
+  property bool windowOpen: false
+  readonly property bool active: popupOpen || windowOpen
+  readonly property bool opened: active
+  function open() {
+    if (windowOpen) { focusWindow(); return }
+    popupOpen = true
+  }
   function close() { popupOpen = false }
-  function toggle() { popupOpen = !popupOpen }
+  function toggle() {
+    if (windowOpen) closeWindow()
+    else popupOpen = !popupOpen
+  }
+  function openWindow() { popupOpen = false; windowOpen = true }
+  function closeWindow() { windowOpen = false }
+  function toggleWindow() { if (windowOpen) closeWindow(); else openWindow() }
+  function focusWindow() {
+    Quickshell.execDetached(["hyprctl", "dispatch", "focuswindow", "title:^Claude Pulse$"])
+  }
   function openTab(name) {
     var i = tabNames.indexOf(String(name || "").toLowerCase())
     if (i >= 0) tab = i
     open()
   }
 
-  onPopupOpenChanged: {
-    if (!popupOpen) return
+  onActiveChanged: {
+    if (!active) return
     now = Date.now() / 1000
     selected = -1
     if (!stats || now - (stats.now || 0) > 60) runScan()
@@ -219,7 +235,7 @@ BarWidget {
     interval: 300000; running: root.statusCheck; repeat: true; triggeredOnStart: true
     onTriggered: if (!statusProc.running) statusProc.running = true
   }
-  Timer { interval: root.popupOpen ? 1000 : 30000; running: true; repeat: true; onTriggered: root.now = Date.now() / 1000 }
+  Timer { interval: root.active ? 1000 : 30000; running: true; repeat: true; onTriggered: root.now = Date.now() / 1000 }
 
   FileView {
     path: root.home + "/.local/state/omarchy/current/theme/colors.toml"
@@ -251,7 +267,7 @@ BarWidget {
         raiseAlert({ kind: "context", pct: a.pct, session: s })
         continue
       }
-      if (pulseOn && !popupOpen) pulseAnim.restart()
+      if (pulseOn && !active) pulseAnim.restart()
       playSound(a.kind === "finished" ? "finished" : "needs")
       if (!alertWaiting) continue
       raiseAlert({ kind: a.kind, session: s, ranFor: a.ranFor, quiet: a.quiet })
@@ -645,12 +661,16 @@ BarWidget {
   IpcHandler {
     target: "claude-pulse"
     function toggle(): void { root.toggle() }
+    // The panel in its own window: window (toggle), openWindow, closeWindow.
+    function window(): void { root.toggleWindow() }
+    function openWindow(): void { root.openWindow() }
+    function closeWindow(): void { root.closeWindow() }
     function open(): void { root.open() }
     function close(): void { root.close() }
     function openTab(name: string): void { root.openTab(name) }
     function refresh(): void { root.refreshAll() }
     function focusWaiting(): bool { return root.focusWaiting() }
-    function isOpen(): bool { return root.popupOpen }
+    function isOpen(): bool { return root.active }
     function waitingCount(): int { return root.waiting }
     function pulse(): void { pulseAnim.restart() }
     function launch(): void { root.openLauncher("") }
@@ -708,7 +728,7 @@ BarWidget {
 
   // ================================================================ BAR
 
-  visible: !contextual || sessions.length > 0 || popupOpen
+  visible: !contextual || sessions.length > 0 || active
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
@@ -904,6 +924,37 @@ BarWidget {
 
   property var searchField: null
   property var keyCatcher: null
+  property var keysHome: null
+  // Grows more slowly than the window (exponent 0.6), so a window twice as wide
+  // gets content about 1.5x as large and fits more rows instead.
+  readonly property real windowScale: Math.max(0.7, Math.min(2.5, Math.pow(Math.max(0.1, windowHost.width / Style.space(452)), 0.6)))
+  // Canvases are bitmaps: draw them at the zoomed size so they stay sharp.
+  readonly property real renderScale: windowOpen ? Math.max(1, windowScale) * 1.5 : 1
+  Binding { target: keys; property: "width"; value: windowHost.width / root.windowScale; when: root.windowOpen; restoreMode: Binding.RestoreNone }
+  Binding { target: keys; property: "height"; value: windowHost.height / root.windowScale; when: root.windowOpen; restoreMode: Binding.RestoreNone }
+
+  // Move the panel content between the bar popup and the separate window.
+  onWindowOpenChanged: {
+    if (!keyCatcher || !keysHome) return
+    keyCatcher.parent = windowOpen ? windowHost : keysHome
+    if (windowOpen) Qt.callLater(function() { if (keyCatcher) keyCatcher.forceActiveFocus() })
+  }
+
+  FloatingWindow {
+    id: detachedWindow
+    visible: root.windowOpen
+    title: "Claude Pulse"
+    color: Commons.Color.popups.background
+    implicitWidth: Style.space(480)
+    implicitHeight: Style.space(660)
+    minimumSize: Qt.size(Style.space(360), Style.space(320))
+    onVisibleChanged: if (!visible && root.windowOpen) root.windowOpen = false
+    Item {
+      id: windowHost
+      anchors.fill: parent
+      anchors.margins: Style.space(14)
+    }
+  }
 
   KeyboardPanel {
     id: panel
@@ -917,9 +968,13 @@ BarWidget {
 
     Item {
       id: keys
-      anchors.fill: parent
+      anchors.fill: root.windowOpen ? undefined : parent
+      // In the separate window the whole panel is zoomed with the window
+      // width (text, icons and spacing alike) and reflows to fill the height.
+      transformOrigin: Item.TopLeft
+      scale: root.windowOpen ? root.windowScale : 1
       focus: true
-      Component.onCompleted: { root.keyCatcher = keys; root.searchField = search }
+      Component.onCompleted: { root.keyCatcher = keys; root.searchField = search; root.keysHome = keys.parent }
       Keys.onPressed: function(event) { if (root.handleKey(event, false)) event.accepted = true }
 
       ColumnLayout {
@@ -976,6 +1031,12 @@ BarWidget {
             on: root.alertsView
             badge: root.unreadAlerts
             onClicked: { root.alertsView = !root.alertsView; if (root.alertsView) root.markAlertsRead() }
+          }
+          IconButton {
+            glyph: root.windowOpen ? "\u{f0156}" : "\u{f0157}"
+            hint: root.windowOpen ? "Close window" : "Open in a separate window"
+            on: root.windowOpen
+            onClicked: root.toggleWindow()
           }
           IconButton { glyph: "\u{f0415}"; hint: "Ask Claude… (n)"; onClicked: root.launcherOpen ? root.closeLauncher() : root.openLauncher("") }
           IconButton {
@@ -1894,7 +1955,13 @@ BarWidget {
     TapHandler { onTapped: rg.clicked() }
     Canvas {
       id: arc
-      anchors.fill: parent
+      // Drawn k times larger and shrunk back, so it stays sharp when zoomed.
+      width: rg.width * root.renderScale
+      height: rg.height * root.renderScale
+      scale: 1 / root.renderScale
+      transformOrigin: Item.TopLeft
+      onWidthChanged: requestPaint()
+      onHeightChanged: requestPaint()
       onPaint: {
         var ctx = getContext("2d")
         ctx.reset()
@@ -1921,33 +1988,44 @@ BarWidget {
   }
 
   // Activity over the last 30 minutes, filled under the line.
-  component Spark: Canvas {
+  component Spark: Item {
     id: spk
     property var buckets: []
     property color tint: root.accent
-    onBucketsChanged: requestPaint()
-    onTintChanged: requestPaint()
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      var pts = Model.sparkPoints(buckets)
-      if (pts.length < 2) return
-      var h = height - 2, w = width
-      ctx.beginPath()
-      ctx.moveTo(0, height)
-      for (var i = 0; i < pts.length; i++) ctx.lineTo(pts[i].x * w, 1 + h - pts[i].y * h)
-      ctx.lineTo(w, height)
-      ctx.closePath()
-      ctx.fillStyle = Qt.rgba(tint.r, tint.g, tint.b, 0.18)
-      ctx.fill()
-      ctx.beginPath()
-      for (var j = 0; j < pts.length; j++) {
-        var x = pts[j].x * w, y = 1 + h - pts[j].y * h
-        if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+    onBucketsChanged: cv.requestPaint()
+    onTintChanged: cv.requestPaint()
+    Canvas {
+      id: cv
+      // Drawn k times larger and shrunk back, so it stays sharp when zoomed.
+      width: spk.width * root.renderScale
+      height: spk.height * root.renderScale
+      scale: 1 / root.renderScale
+      transformOrigin: Item.TopLeft
+      onWidthChanged: requestPaint()
+      onHeightChanged: requestPaint()
+      onPaint: {
+        var k = root.renderScale
+        var ctx = getContext("2d")
+        ctx.reset()
+        var pts = Model.sparkPoints(spk.buckets)
+        if (pts.length < 2) return
+        var h = height - 2 * k, w = width
+        ctx.beginPath()
+        ctx.moveTo(0, height)
+        for (var i = 0; i < pts.length; i++) ctx.lineTo(pts[i].x * w, k + h - pts[i].y * h)
+        ctx.lineTo(w, height)
+        ctx.closePath()
+        ctx.fillStyle = Qt.rgba(spk.tint.r, spk.tint.g, spk.tint.b, 0.18)
+        ctx.fill()
+        ctx.beginPath()
+        for (var j = 0; j < pts.length; j++) {
+          var x = pts[j].x * w, y = k + h - pts[j].y * h
+          if (j === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y)
+        }
+        ctx.lineWidth = 1.4 * k
+        ctx.strokeStyle = spk.tint
+        ctx.stroke()
       }
-      ctx.lineWidth = 1.4
-      ctx.strokeStyle = tint
-      ctx.stroke()
     }
   }
 
