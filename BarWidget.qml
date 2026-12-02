@@ -13,6 +13,7 @@
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
@@ -2037,6 +2038,34 @@ BarWidget {
     }
   }
 
+  // A short arc turning at a steady pace around the middle of its square.
+  component Spinner: Item {
+    id: spn
+    property bool running: true
+    property color tint: root.dim
+    property real thickness: Math.max(1.2, width * 0.13)
+    Item {
+      id: spnTurn
+      anchors.fill: parent
+      Shape {
+        anchors.fill: parent
+        preferredRendererType: Shape.CurveRenderer
+        ShapePath {
+          strokeColor: spn.tint
+          strokeWidth: spn.thickness
+          fillColor: "transparent"
+          capStyle: ShapePath.RoundCap
+          PathAngleArc {
+            centerX: spn.width / 2; centerY: spn.height / 2
+            radiusX: spn.width / 2 - spn.thickness; radiusY: spn.height / 2 - spn.thickness
+            startAngle: -90; sweepAngle: 100
+          }
+        }
+      }
+      RotationAnimation { target: spnTurn; property: "rotation"; running: spn.running; from: 0; to: 360; duration: 1000; loops: Animation.Infinite; easing.type: Easing.Linear; onRunningChanged: if (!running) spnTurn.rotation = 0 }
+    }
+  }
+
   component Thin: Rectangle {
     property real ratio: 0
     property color tint: root.accent
@@ -2573,20 +2602,21 @@ BarWidget {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(5)
             readonly property real implicitWidth2: 0
-            // Square box: the glyph turns around its own centre, and goes back
-            // to upright when the session stops working (no stuck, tilted icon).
+            // Working: a drawn arc that turns around the centre of its own circle
+            // (a font glyph's arc is not centred in its box, so it wobbled).
+            // Waiting or blocked: the glyph, always upright.
             Item {
               id: stSpin
-              width: Math.max(stGlyph.implicitWidth, stGlyph.implicitHeight); height: width
+              width: Math.round(Style.font.caption * 1.25); height: width
               Text {
-                id: stGlyph
+                visible: sr.isWaiting
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: sr.blocked ? "\u{f0026}" : sr.isWaiting ? "\u{f0e1e}" : "\u{f0772}"
-                color: sr.isWaiting ? sr.stateTint : root.dim
+                text: sr.blocked ? "\u{f0026}" : "\u{f0e1e}"
+                color: sr.stateTint
                 font.family: root.fontFamily; font.pixelSize: Style.font.caption
               }
-              RotationAnimation { target: stSpin; property: "rotation"; running: !sr.isWaiting; from: 0; to: 360; duration: 1400; loops: Animation.Infinite; onRunningChanged: if (!running) stSpin.rotation = 0 }
+              Spinner { visible: !sr.isWaiting; anchors.fill: parent; running: !sr.isWaiting; tint: root.dim }
             }
             Text {
               textFormat: Text.PlainText
