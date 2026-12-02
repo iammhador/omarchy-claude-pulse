@@ -1822,13 +1822,21 @@ BarWidget {
       color: root.accent
       Text { id: ibBadge; anchors.centerIn: parent; textFormat: Text.PlainText; text: ib.badge > 99 ? "99+" : String(ib.badge); color: root.onAccent; font.family: root.fontFamily; font.pixelSize: Math.round(Style.font.caption * 0.85); font.bold: true }
     }
-    Text {
+    // The glyph spins inside a square, so it turns around its own centre, and
+    // it stops upright instead of at whatever angle the animation reached.
+    Item {
+      id: ibSpin
       anchors.centerIn: parent
-      textFormat: Text.PlainText
-      text: ib.glyph
-      color: ib.on ? root.accent : ibHover.hovered ? root.fg : root.dim
-      font.family: root.fontFamily; font.pixelSize: Style.font.title
-      RotationAnimation on rotation { running: ib.spinning; from: 0; to: 360; duration: 900; loops: Animation.Infinite }
+      width: Math.max(ibGlyph.implicitWidth, ibGlyph.implicitHeight); height: width
+      Text {
+        id: ibGlyph
+        anchors.centerIn: parent
+        textFormat: Text.PlainText
+        text: ib.glyph
+        color: ib.on ? root.accent : ibHover.hovered ? root.fg : root.dim
+        font.family: root.fontFamily; font.pixelSize: Style.font.title
+      }
+      RotationAnimation { id: ibTurn; target: ibSpin; property: "rotation"; running: ib.spinning; from: 0; to: 360; duration: 900; loops: Animation.Infinite; onRunningChanged: if (!running) ibSpin.rotation = 0 }
     }
     Hint { shown: ibHover.hovered; label: ib.hint; anchors.top: parent.bottom; anchors.topMargin: Style.space(4); anchors.right: parent.right }
   }
@@ -2565,12 +2573,20 @@ BarWidget {
             anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
             spacing: Style.space(5)
             readonly property real implicitWidth2: 0
-            Text {
-              textFormat: Text.PlainText
-              text: sr.blocked ? "\u{f0026}" : sr.isWaiting ? "\u{f0e1e}" : "\u{f0772}"
-              color: sr.isWaiting ? sr.stateTint : root.dim
-              font.family: root.fontFamily; font.pixelSize: Style.font.caption
-              RotationAnimation on rotation { running: !sr.isWaiting; from: 0; to: 360; duration: 1400; loops: Animation.Infinite }
+            // Square box: the glyph turns around its own centre, and goes back
+            // to upright when the session stops working (no stuck, tilted icon).
+            Item {
+              id: stSpin
+              width: Math.max(stGlyph.implicitWidth, stGlyph.implicitHeight); height: width
+              Text {
+                id: stGlyph
+                anchors.centerIn: parent
+                textFormat: Text.PlainText
+                text: sr.blocked ? "\u{f0026}" : sr.isWaiting ? "\u{f0e1e}" : "\u{f0772}"
+                color: sr.isWaiting ? sr.stateTint : root.dim
+                font.family: root.fontFamily; font.pixelSize: Style.font.caption
+              }
+              RotationAnimation { target: stSpin; property: "rotation"; running: !sr.isWaiting; from: 0; to: 360; duration: 1400; loops: Animation.Infinite; onRunningChanged: if (!running) stSpin.rotation = 0 }
             }
             Text {
               textFormat: Text.PlainText
