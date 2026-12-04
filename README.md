@@ -67,7 +67,11 @@ Hover for a tooltip with the details. **Left click** opens the panel, **right cl
 
 Under the header, on every tab: a **ring** with your session %, then time to the reset with your **pace** (`↑ 12 pts ahead` means you are using it faster than time passes), your weekly %, today's spend, and how many sessions are waiting or **need approval**. Click any of them to jump to its tab.
 
-The header holds your plan (Pro or Max), a **status dot** (green, or blinking red during a Claude incident, with details on hover and a banner below), and four buttons: the **alert log** bell, **Ask Claude** (the launcher), **refresh**, and your **usage page on claude.ai**.
+The header holds your plan (Pro or Max), a **status dot** (green, or blinking red during a Claude incident, with details on hover and a banner below), and five buttons: the **alert log** bell, **separate window** (see below), **Ask Claude** (the launcher), **refresh**, and your **usage page on claude.ai**.
+
+### Separate window
+
+The window button in the header (or `omarchy-shell claude-pulse window`) moves the same panel out of the bar popup into a normal window that you can tile, float, resize and move to any workspace. Everything works as in the popup. The content zooms with the window width (text, icons and spacing; a window twice as wide gets content about 1.5 times larger and shows more rows), and the ring and sparklines are redrawn at the larger size so they stay sharp. Closing the window, the same button, or the bar icon puts it away; while it is open, opening the panel focuses the window instead.
 
 ### Live
 
@@ -247,6 +251,7 @@ o.bind("SUPER + ALT + J", "Next Claude session waiting", "omarchy-shell claude-p
 ```bash
 omarchy-shell claude-pulse toggle                # open or close the panel (also: open, close)
 omarchy-shell claude-pulse openTab usage         # live, usage, stats, history, setup
+omarchy-shell claude-pulse window                # the panel in its own window (also: openWindow, closeWindow)
 omarchy-shell claude-pulse launch                # the Ask Claude launcher
 omarchy-shell claude-pulse focusWaiting          # jump to the longest-waiting session
 omarchy-shell claude-pulse cycleWaiting          # next waiting session, round-robin
