@@ -57,6 +57,17 @@ class ScanTests(unittest.TestCase):
         # 20 in*4 + 200 out*20 + 2000 1h-writes*8 + 14000 reads*0.2, per million
         self.assertAlmostEqual(cost, (20 * 4 + 200 * 20 + 2000 * 8 + 14000 * 0.2) / 1e6)
 
+    def test_rename_updates_title(self):
+        st = H.scan_file(self.path, H.new_state())
+        with open(self.path, "a") as f:
+            f.write(line(type="custom-title", customTitle="STI-49", sessionId="s1"))
+        st = H.scan_file(self.path, st)
+        self.assertEqual(st["title"], "STI-49")
+        with open(self.path, "a") as f:
+            f.write(line(type="ai-title", aiTitle="Later generated"))
+        st = H.scan_file(self.path, st)
+        self.assertEqual(st["title"], "STI-49", "a user name beats the generated title")
+
     def test_incremental(self):
         st = H.scan_file(self.path, H.new_state())
         off = st["off"]

@@ -33,7 +33,7 @@ SESSIONS_DIR = os.path.join(CLAUDE, "sessions")
 PROJECTS_DIR = os.path.join(CLAUDE, "projects")
 CACHE_DIR = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.join(HOME, ".cache"), "claude-pulse")
 SCAN_CACHE = os.path.join(CACHE_DIR, "scan.json")
-SCAN_VERSION = 5
+SCAN_VERSION = 6
 ACT_KEEP = 120
 STATS_DAYS = 30
 UA = "claude-pulse/1.0"
@@ -186,7 +186,7 @@ def project_name(cwd: str) -> str:
 
 def new_state():
     return {
-        "off": 0, "ino": 0, "mt": 0, "cwd": "", "sid": "", "title": "", "prompt": "",
+        "off": 0, "ino": 0, "mt": 0, "cwd": "", "sid": "", "title": "", "ai": "", "custom": "", "prompt": "",
         "model": "", "branch": "", "ctx": 0, "agents": 0, "last": "", "first": "",
         "lastmid": "", "days": {}, "act": [], "tool": None, "pending": None, "mode": "",
     }
@@ -271,7 +271,8 @@ def scan_file(path: str, st: dict, cutoff_day: str = "") -> dict:
         # Cheap pre-filter: most bytes are tool output we do not need.
         head = raw[:400].replace(b'": "', b'":"')
         if (b'"type":"assistant"' not in head and b'"assistant"' not in raw[:2000]
-                and b'"ai-title"' not in head and b'"last-prompt"' not in head and b'"type":"user"' not in head
+                and b'"ai-title"' not in head and b'"custom-title"' not in head
+                and b'"agent-name"' not in head and b'"last-prompt"' not in head and b'"type":"user"' not in head
                 and b'"permission-mode"' not in head):
             continue
         try:
@@ -291,7 +292,12 @@ def scan_file(path: str, st: dict, cutoff_day: str = "") -> dict:
         if o.get("permissionMode"):
             st["mode"] = o["permissionMode"]
         if t == "ai-title":
-            st["title"] = clip(o.get("aiTitle"), 120) or st["title"]
+            st["ai"] = clip(o.get("aiTitle"), 120) or st["ai"]
+            st["title"] = st["custom"] or st["ai"]
+        elif t in ("custom-title", "agent-name"):
+            # A name the user set with /rename (or --name) beats the generated title.
+            st["custom"] = clip(o.get("customTitle") or o.get("agentName"), 120)
+            st["title"] = st["custom"] or st["ai"]
         elif t == "last-prompt":
             st["prompt"] = clip(o.get("lastPrompt")) or st["prompt"]
         elif t == "user" and not o.get("isMeta") and not o.get("isSidechain"):
