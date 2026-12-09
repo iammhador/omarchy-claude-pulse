@@ -109,6 +109,10 @@ BarWidget {
   }
   readonly property bool otherCritical: bw.worst !== null && bw.worst.pct >= 90
   readonly property bool incident: status.indicator !== "none" && status.indicator !== "unknown" && status.indicator !== ""
+  // The incident banner can be dismissed; it returns when the incident changes.
+  property string dismissedIncident: ""
+  readonly property string incidentKey: status.description + "|" + (status.incidents || []).map(function(i) { return i.name + ":" + i.status }).join(",")
+  readonly property bool showIncidentBanner: incident && dismissedIncident !== incidentKey
   readonly property var liveIds: {
     var m = {}
     for (var i = 0; i < sessions.length; i++) m[sessions[i].sessionId] = true
@@ -1077,17 +1081,34 @@ BarWidget {
         // ---- incident banner ----------------------------------------------
         Rectangle {
           Layout.fillWidth: true
-          visible: root.incident
+          visible: root.showIncidentBanner
           implicitHeight: banner.implicitHeight + Style.space(14)
           radius: root.radius
           color: Qt.alpha(root.urgentColor, 0.12)
           HoverHandler { cursorShape: Qt.PointingHandCursor }
           TapHandler { onTapped: root.openUrl(root.status.incidents.length ? root.status.incidents[0].url : "https://status.claude.com") }
           Rectangle { width: Style.space(3); height: parent.height; radius: 1; color: root.urgentColor }
+          Rectangle {
+            z: 2
+            anchors.right: parent.right; anchors.top: parent.top
+            anchors.rightMargin: Style.space(6); anchors.topMargin: Style.space(6)
+            width: Style.space(22); height: Style.space(22)
+            radius: root.radius
+            color: dismissHover.hovered ? Qt.alpha(root.urgentColor, 0.2) : "transparent"
+            HoverHandler { id: dismissHover; cursorShape: Qt.PointingHandCursor }
+            TapHandler { onTapped: root.dismissedIncident = root.incidentKey }
+            Text {
+              anchors.centerIn: parent
+              textFormat: Text.PlainText
+              text: "\u2715"
+              color: root.urgentColor
+              font.family: root.fontFamily; font.pixelSize: Style.font.bodySmall
+            }
+          }
           Column {
             id: banner
             anchors.left: parent.left; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: Style.space(12); anchors.rightMargin: Style.space(10)
+            anchors.leftMargin: Style.space(12); anchors.rightMargin: Style.space(34)
             spacing: Style.space(2)
             Text {
               width: parent.width
