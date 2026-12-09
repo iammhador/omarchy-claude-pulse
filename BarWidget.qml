@@ -1086,7 +1086,7 @@ BarWidget {
           radius: root.radius
           color: Qt.alpha(root.urgentColor, 0.12)
           HoverHandler { cursorShape: Qt.PointingHandCursor }
-          TapHandler { onTapped: root.openUrl(root.status.incidents.length ? root.status.incidents[0].url : "https://status.claude.com") }
+          TapHandler { onTapped: if (!dismissHover.hovered) root.openUrl(root.status.incidents.length ? root.status.incidents[0].url : "https://status.claude.com") }
           Rectangle { width: Style.space(3); height: parent.height; radius: 1; color: root.urgentColor }
           Rectangle {
             z: 2
