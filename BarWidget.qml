@@ -1090,8 +1090,8 @@ BarWidget {
           Rectangle { width: Style.space(3); height: parent.height; radius: 1; color: root.urgentColor }
           Rectangle {
             z: 2
-            anchors.right: parent.right; anchors.top: parent.top
-            anchors.rightMargin: Style.space(6); anchors.topMargin: Style.space(6)
+            anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+            anchors.rightMargin: Style.space(6)
             width: Style.space(22); height: Style.space(22)
             radius: root.radius
             color: dismissHover.hovered ? Qt.alpha(root.urgentColor, 0.2) : "transparent"
